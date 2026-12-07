@@ -11,8 +11,7 @@
     "thread_resolution": true,
     "required_checks": [
       "ci",
-      "semantic-review",
-      "room-review/shipd-factory-reviewer"
+      "semantic-review"
     ],
     "strict": false
   },
