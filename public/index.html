@@ -29,9 +29,18 @@
 <body>
 <main>
   <h1>Banny board</h1>
+  <nav><a href="/worklist">Worklist</a></nav>
   <form id="add-form">
     <input id="add-title" name="title" required maxlength="200" placeholder="New item">
     <input id="add-tags" name="tags" placeholder="tags, comma, separated">
+    <label for="add-priority">Priority</label>
+    <select id="add-priority" name="priority">
+      <option value="1">1</option>
+      <option value="2">2</option>
+      <option value="3" selected>3</option>
+      <option value="4">4</option>
+      <option value="5">5</option>
+    </select>
     <button type="submit">Add</button>
   </form>
   <form id="column-add-form">
@@ -293,7 +302,7 @@ $("add-form").addEventListener("submit", async (event) => {
   const title = $("add-title").value;
   const tags = $("add-tags").value.split(",").map((s) => s.trim()).filter(Boolean);
   try {
-    await api("POST", "/items", { title, tags });
+    await api("POST", "/items", { title, tags, priority: Number($("add-priority").value) });
     $("add-form").reset();
     showStatus("");
     await refresh();

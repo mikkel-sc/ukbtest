@@ -6,7 +6,7 @@ export class ItemValidationError extends Error {
   }
 }
 
-const KEYS = ["title", "done", "tags", "columnId"];
+const KEYS = ["title", "done", "tags", "columnId", "priority"];
 const TAG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 function checkObject(input) {
@@ -47,30 +47,38 @@ function checkColumnId(columnId) {
   }
 }
 
+function checkPriority(priority) {
+  if (!Number.isInteger(priority) || priority < 1 || priority > 5) {
+    throw new ItemValidationError("priority must be an integer from 1 to 5");
+  }
+}
+
 function checkPresent(input) {
   if ("title" in input) checkTitle(input.title);
   if ("done" in input) checkDone(input.done);
   if ("tags" in input) checkTags(input.tags);
   if ("columnId" in input) checkColumnId(input.columnId);
+  if ("priority" in input) checkPriority(input.priority);
 }
 
 export function validateNewItem(input) {
   checkObject(input);
   if (!("title" in input)) throw new ItemValidationError("title is required");
   checkPresent(input);
-  const { title, done, tags, columnId } = input;
+  const { title, done, tags, columnId, priority } = input;
   return {
     title: title.trim(),
     done: done ?? false,
     tags: tags ? [...tags] : [],
     columnId: columnId ?? null,
+    priority: priority ?? 3,
   };
 }
 
 export function validateItemPatch(input) {
   checkObject(input);
   if (!KEYS.some((k) => k in input)) {
-    throw new ItemValidationError("patch must set title, done, tags, or columnId");
+    throw new ItemValidationError("patch must set title, done, tags, columnId, or priority");
   }
   checkPresent(input);
   const out = {};
@@ -78,6 +86,7 @@ export function validateItemPatch(input) {
   if ("done" in input) out.done = input.done;
   if ("tags" in input) out.tags = [...input.tags];
   if ("columnId" in input) out.columnId = input.columnId;
+  if ("priority" in input) out.priority = input.priority;
   return out;
 }
 

@@ -6,41 +6,45 @@ id: item-validation
 The system SHALL export from `src/items.js` the functions `validateNewItem(input)`
 and `validateItemPatch(input)` and the class `ItemValidationError`, an `Error`
 whose `code` is `invalid-item`. `validateNewItem` SHALL return
-`{ title, done, tags, columnId }` with `title` trimmed, `done` defaulting to
-`false`, `tags` defaulting to `[]`, and `columnId` defaulting to `null`.
-`validateItemPatch` SHALL return an object holding only the `title`, `done`,
-`tags`, and `columnId` keys present in `input`, with `title` trimmed. If
-`input` is not a plain object, holds a key other than `title`, `done`, `tags`,
-or `columnId`, has a trimmed `title` outside 1 to 200 characters or not a
-string, has a non-boolean `done`, has `tags` that is not an array of at most 10
-distinct strings matching `^[a-z0-9]+(-[a-z0-9]+)*$`, or has a `columnId` that
-is neither `null` nor a non-empty string, then both functions SHALL throw
+`{ title, done, tags, columnId, priority }` with `title` trimmed, `done`
+defaulting to `false`, `tags` defaulting to `[]`, `columnId` defaulting to
+`null`, and `priority` defaulting to `3`. `validateItemPatch` SHALL return an
+object holding only the `title`, `done`, `tags`, `columnId`, and `priority`
+keys present in `input`, with `title` trimmed. If `input` is not a plain object,
+holds a key other than those five, has a trimmed `title` outside 1 to 200
+characters or not a string, has a non-boolean `done`, has `tags` that is not an
+array of at most 10 distinct strings matching `^[a-z0-9]+(-[a-z0-9]+)*$`, has a
+`columnId` that is neither `null` nor a non-empty string, or has a `priority`
+that is not an integer from 1 through 5, then both functions SHALL throw
 `ItemValidationError` with a message naming the field. If `validateNewItem`
-receives no `title`, or `validateItemPatch` receives none of the four keys, then
-it SHALL throw `ItemValidationError`.
+receives no `title`, or `validateItemPatch` receives none of the five keys,
+then it SHALL throw `ItemValidationError`.
 
 #### Scenario: New item gets defaults and a trimmed title
 - **WHEN** `validateNewItem({ title: "  milk  " })` is called
-- **THEN** it returns `{ title: "milk", done: false, tags: [], columnId: null }`
+- **THEN** it returns `{ title: "milk", done: false, tags: [], columnId: null, priority: 3 }`
 
 #### Scenario: New item keeps a column id
-- **WHEN** `validateNewItem({ title: "milk", columnId: "c1" })` is called
-- **THEN** it returns `{ title: "milk", done: false, tags: [], columnId: "c1" }`
+- **WHEN** `validateNewItem({ title: "milk", columnId: "c1", priority: 5 })` is called
+- **THEN** it returns `{ title: "milk", done: false, tags: [], columnId: "c1", priority: 5 }`
 
 #### Scenario: Shape violations are rejected
 - **WHEN** `validateNewItem` is called with each of `[]`, `{}`,
   `{ title: "   " }`, a 201-character title, `{ title: "a", done: "yes" }`,
   `{ title: "a", tags: ["Bad Tag"] }`, `{ title: "a", tags: ["x", "x"] }`,
-  eleven distinct tags, `{ title: "a", id: "x" }`, and
-  `{ title: "a", columnId: "" }`
+  eleven distinct tags, `{ title: "a", id: "x" }`,
+  `{ title: "a", columnId: "" }`, and priority values `0`, `6`, `1.5`,
+  `"5"`, and `null`
 - **THEN** each call throws an `ItemValidationError` whose `code` is
   `invalid-item`
 
 #### Scenario: Patch keeps only provided keys
 - **WHEN** `validateItemPatch({ done: true })` is called, then
-  `validateItemPatch({ columnId: null })`, then `validateItemPatch({})`
+  `validateItemPatch({ columnId: null })`, then
+  `validateItemPatch({ priority: 1 })`, then `validateItemPatch({})`
 - **THEN** the first returns `{ done: true }`, the second returns
-  `{ columnId: null }`, and the third throws `ItemValidationError`
+  `{ columnId: null }`, the third returns `{ priority: 1 }`, and the fourth
+  throws `ItemValidationError`
 
 ### Requirement: Items routes
 id: items-routes
@@ -72,9 +76,20 @@ other error SHALL be passed to `next(err)`.
 - **WHEN** a client sends `POST /items` with JSON `{"title":"milk","tags":["shop"]}`
   and then `GET /items/<id>` and `GET /items`
 - **THEN** the create answers `201` with `Location: /items/<id>` and an item
-  `{id, title: "milk", done: false, tags: ["shop"], columnId: null, createdAt, updatedAt}`,
+  `{id, title: "milk", done: false, tags: ["shop"], columnId: null, priority: 3, createdAt, updatedAt}`,
   the read answers `200` with the same item, and the list answers `200` with
   `{"items": [<that item>]}`
+
+#### Scenario: Create and patch priority
+- **WHEN** a client creates an item with `{"title":"milk","priority":5}` and
+  then sends `PATCH /items/<id>` with `{"priority":1}`
+- **THEN** the create answers `201` with `priority: 5`, the patch answers `200`
+  with `priority: 1`, and the other item fields remain intact
+
+#### Scenario: Invalid priority is refused
+- **WHEN** a client sends `POST /items` with `{"title":"milk","priority":0}`
+  or `PATCH /items/<id>` with `{"priority":6}`
+- **THEN** each answers `400` with code `invalid-item` and the store is unchanged
 
 #### Scenario: Create in a column
 - **WHEN** the store holds column `c` and a client sends `POST /items` with JSON
@@ -95,7 +110,7 @@ other error SHALL be passed to `next(err)`.
   `not-found`
 
 #### Scenario: Invalid item is refused
-- **WHEN** a client sends `POST /items` with JSON `{"title":""}`
+- **WHEN** a client sends `POST /items` with `{"title":""}`
 - **THEN** the response is `400` with code `invalid-item` and `GET /items`
   still answers `{"items": []}`
 

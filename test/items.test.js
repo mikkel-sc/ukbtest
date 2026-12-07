@@ -17,6 +17,7 @@ test("validateNewItem trims the title and applies defaults", () => {
     done: false,
     tags: [],
     columnId: null,
+    priority: 3,
   });
 });
 
@@ -40,6 +41,11 @@ test("validateNewItem rejects shape violations", () => {
     { title: "a", tags: ["x", "x"] },
     { title: "a", tags: elevenTags },
     { title: "a", id: "x" },
+    { title: "a", priority: 0 },
+    { title: "a", priority: 6 },
+    { title: "a", priority: 1.5 },
+    { title: "a", priority: "5" },
+    { title: "a", priority: null },
   ]) {
     invalid(() => validateNewItem(input));
   }
@@ -49,6 +55,8 @@ test("validateNewItem accepts boundary values", () => {
   const out = validateNewItem({ title: "a".repeat(200), tags: ["a-1"] });
   assert.equal(out.title.length, 200);
   assert.deepEqual(out.tags, ["a-1"]);
+  assert.equal(validateNewItem({ title: "low", priority: 1 }).priority, 1);
+  assert.equal(validateNewItem({ title: "high", priority: 5 }).priority, 5);
 });
 
 test("validateItemPatch keeps only provided keys", () => {
@@ -56,9 +64,13 @@ test("validateItemPatch keeps only provided keys", () => {
   assert.deepEqual(validateItemPatch({ columnId: null }), { columnId: null });
   assert.deepEqual(validateItemPatch({ columnId: "c1" }), { columnId: "c1" });
   assert.deepEqual(validateItemPatch({ title: " b " }), { title: "b" });
+  assert.deepEqual(validateItemPatch({ priority: 1 }), { priority: 1 });
   invalid(() => validateItemPatch({}));
   invalid(() => validateItemPatch({ createdAt: "y" }));
   invalid(() => validateItemPatch({ columnId: "" }));
+  for (const priority of [0, 6, 1.5, "5", null]) {
+    invalid(() => validateItemPatch({ priority }));
+  }
 });
 
 const servers = [];
@@ -87,6 +99,7 @@ test("create, read, list", async () => {
   assert.equal(item.title, "milk");
   assert.equal(item.done, false);
   assert.deepEqual(item.tags, ["shop"]);
+  assert.equal(item.priority, 3);
   assert.equal(typeof item.createdAt, "string");
   assert.equal(typeof item.updatedAt, "string");
   const read = await fetch(`${base}/items/${item.id}`);
@@ -95,6 +108,30 @@ test("create, read, list", async () => {
   const list = await fetch(`${base}/items`);
   assert.equal(list.status, 200);
   assert.deepEqual(await list.json(), { items: [item] });
+});
+
+test("create and patch priority, refusing invalid values without a write", async () => {
+  const { base } = await start();
+  const created = await send(base, "POST", "/items", JSON.stringify({ title: "milk", priority: 5 }));
+  assert.equal(created.status, 201);
+  const item = await created.json();
+  assert.equal(item.priority, 5);
+
+  const patched = await send(base, "PATCH", `/items/${item.id}`, JSON.stringify({ priority: 1 }));
+  assert.equal(patched.status, 200);
+  const updated = await patched.json();
+  assert.equal(updated.priority, 1);
+  assert.equal(updated.title, item.title);
+  assert.equal(updated.createdAt, item.createdAt);
+
+  const before = await (await fetch(`${base}/items`)).json();
+  const badCreate = await send(base, "POST", "/items", JSON.stringify({ title: "bad", priority: 0 }));
+  assert.equal(badCreate.status, 400);
+  assert.equal((await badCreate.json()).error.code, "invalid-item");
+  const badPatch = await send(base, "PATCH", `/items/${item.id}`, JSON.stringify({ priority: 6 }));
+  assert.equal(badPatch.status, 400);
+  assert.equal((await badPatch.json()).error.code, "invalid-item");
+  assert.deepEqual(await (await fetch(`${base}/items`)).json(), before);
 });
 
 test("update and delete", async () => {

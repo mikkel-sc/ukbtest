@@ -76,27 +76,35 @@ test("returned items are copies", async () => {
 });
 
 test("create assigns a UUID and equal ISO timestamps", async () => {
-  const store = createStore({ path: path.join(await tmpDir(), "banny.json") });
+  const file = path.join(await tmpDir(), "banny.json");
+  const store = createStore({ path: file });
   const item = await store.create(sample);
   assert.match(item.id, UUID);
   assert.equal(item.createdAt, item.updatedAt);
   assert.equal(new Date(item.createdAt).toISOString(), item.createdAt);
+  assert.equal(item.priority, 3);
   assert.deepEqual(Object.keys(item), [
     "id",
     "title",
     "done",
     "tags",
     "columnId",
+    "priority",
     "createdAt",
     "updatedAt",
   ]);
+  const high = await store.create({ ...sample, priority: 5 });
+  assert.equal(high.priority, 5);
+  const parsed = JSON.parse(await fs.readFile(file, "utf8"));
+  assert.deepEqual(parsed.items.map((i) => i.priority), [3, 5]);
 });
 
 test("update ignores id and createdAt in the patch", async () => {
   const store = createStore({ path: path.join(await tmpDir(), "banny.json") });
   const item = await store.create(sample);
-  const updated = await store.update(item.id, { done: true, id: "x", createdAt: "y" });
+  const updated = await store.update(item.id, { done: true, priority: 1, id: "x", createdAt: "y" });
   assert.equal(updated.done, true);
+  assert.equal(updated.priority, 1);
   assert.equal(updated.id, item.id);
   assert.equal(updated.createdAt, item.createdAt);
   assert.ok(updated.updatedAt >= updated.createdAt);
@@ -331,12 +339,14 @@ test("moveItem on an unknown id resolves null and leaves the file alone", async 
   assert.equal(await fs.readFile(file, "utf8"), text);
 });
 
-test("an existing file keeps its order and is not rewritten", async () => {
+test("legacy items without priority keep their order and are not rewritten", async () => {
   const file = path.join(await tmpDir(), "banny.json");
   const mk = (id) => ({ id, title: id, done: false, tags: [], columnId: null, createdAt: "t", updatedAt: "t" });
   const text = JSON.stringify({ items: [mk("a"), mk("b"), mk("c")] });
   await fs.writeFile(file, text);
   const store = createStore({ path: file });
-  assert.deepEqual((await store.list()).map((i) => i.id), ["a", "b", "c"]);
+  const listed = await store.list();
+  assert.deepEqual(listed.map((i) => i.id), ["a", "b", "c"]);
+  assert.ok(listed.every((i) => !("priority" in i)));
   assert.equal(await fs.readFile(file, "utf8"), text);
 });

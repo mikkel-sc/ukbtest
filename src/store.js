@@ -93,7 +93,7 @@ export function createStore({ path } = {}) {
         const found = items.find((i) => i.id === id);
         return found ? structuredClone(found) : null;
       }),
-    create: ({ title, done, tags, columnId } = {}) =>
+    create: ({ title, done, tags, columnId, priority } = {}) =>
       run(async () => {
         checkColumn(columnId);
         const now = new Date().toISOString();
@@ -103,6 +103,7 @@ export function createStore({ path } = {}) {
           done,
           tags,
           columnId: columnId ?? null,
+          priority: priority ?? 3,
           createdAt: now,
           updatedAt: now,
         };
@@ -115,7 +116,7 @@ export function createStore({ path } = {}) {
         if (index === -1) return null;
         if ("columnId" in patch) checkColumn(patch.columnId);
         const next = { ...items[index] };
-        for (const key of ["title", "done", "tags", "columnId"]) {
+        for (const key of ["title", "done", "tags", "columnId", "priority"]) {
           if (key in patch) next[key] = patch[key];
         }
         next.updatedAt = new Date().toISOString();

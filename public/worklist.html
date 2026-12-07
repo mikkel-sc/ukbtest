@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Worklist</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 1rem; }
+  main { max-width: 60rem; margin: 0 auto; }
+  ol { padding-left: 2rem; }
+  li { padding: 0.6rem; border: 1px solid #dde3ec; border-radius: 0.3rem; margin-bottom: 0.5rem; }
+  .worklist-title { display: block; font-weight: 600; margin-bottom: 0.3rem; }
+  .worklist-detail { margin-right: 1rem; color: #445; }
+  #worklist-status { min-height: 1.2rem; color: #b00020; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Worklist</h1>
+  <nav><a href="/">Back to board</a></nav>
+  <ol id="worklist-list"></ol>
+  <p id="worklist-status" role="status" aria-live="polite"></p>
+</main>
+<script>
+const list = document.getElementById("worklist-list");
+const status = document.getElementById("worklist-status");
+
+function compareItems(a, b) {
+  const byPriority = (b.priority ?? 3) - (a.priority ?? 3);
+  if (byPriority !== 0) return byPriority;
+  const aTime = Date.parse(a.createdAt);
+  const bTime = Date.parse(b.createdAt);
+  const aValid = Number.isFinite(aTime);
+  const bValid = Number.isFinite(bTime);
+  if (aValid && bValid && aTime !== bTime) return aTime - bTime;
+  if (aValid !== bValid) return aValid ? -1 : 1;
+  return a.id.localeCompare(b.id);
+}
+
+function renderItem(item) {
+  const row = document.createElement("li");
+  row.setAttribute("data-item-id", item.id);
+  const title = document.createElement("span");
+  title.className = "worklist-title";
+  title.innerHTML = item.title;
+  const priority = document.createElement("span");
+  priority.className = "worklist-detail";
+  priority.textContent = `Priority: ${item.priority ?? 3}`;
+  const created = document.createElement("time");
+  created.className = "worklist-detail";
+  created.textContent = `Created: ${item.createdAt ?? "unknown"}`;
+  const done = document.createElement("span");
+  done.className = "worklist-detail";
+  done.textContent = item.done ? "Done" : "Open";
+  row.appendChild(title);
+  row.appendChild(priority);
+  row.appendChild(created);
+  row.appendChild(done);
+  return row;
+}
+
+async function loadWorklist() {
+  try {
+    const response = await fetch("/items");
+    let data;
+    try {
+      data = await response.json();
+    } catch {
+      throw new Error("Request failed");
+    }
+    if (!response.ok) throw new Error(data?.error?.message ?? "Request failed");
+    const items = [...data.items].sort(compareItems);
+    list.replaceChildren();
+    if (items.length === 0) {
+      status.textContent = "No tasks";
+      return;
+    }
+    status.textContent = "";
+    for (const item of items) list.appendChild(renderItem(item));
+  } catch (err) {
+    list.replaceChildren();
+    status.textContent = err.message || "Request failed";
+  }
+}
+
+loadWorklist();
+</script>
+</body>
+</html>
