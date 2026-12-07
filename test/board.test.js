@@ -66,6 +66,7 @@ test("the page has the fixed ids and a single inline script", async () => {
     "add-form",
     "add-title",
     "add-tags",
+    "add-priority",
     "tag-filter",
     "column-add-form",
     "column-add-name",
@@ -75,13 +76,27 @@ test("the page has the fixed ids and a single inline script", async () => {
     assert.ok(body.includes(`id="${id}"`), id);
   }
   assert.ok(body.includes('role="status"'));
+  assert.ok(body.includes('href="/worklist"'));
+  const priority = body.match(/<select id="add-priority"[\s\S]*?<\/select>/)?.[0];
+  assert.ok(priority);
+  for (const value of [1, 2, 3, 4, 5]) assert.ok(priority.includes(`value="${value}"`));
+  assert.ok(priority.includes('<option value="3" selected>3</option>'));
   assert.equal(body.match(/<script\b/g).length, 1);
   for (const banned of ["src=", "http://", "https://", "innerHTML"]) {
     assert.ok(!body.includes(banned), banned);
   }
   const src = body.match(/<script>([\s\S]*?)<\/script>/)[1];
   assert.doesNotThrow(() => new vm.Script(src));
-  for (const needle of ["fetch", '"/items"', '"/tags"', '"/columns"', "?tag=", '"POST"', '"PATCH"']) {
+  for (const needle of [
+    "fetch",
+    '"/items"',
+    '"/tags"',
+    '"/columns"',
+    "?tag=",
+    '"POST"',
+    '"PATCH"',
+    'priority: Number($("add-priority").value)',
+  ]) {
     assert.ok(src.includes(needle), needle);
   }
 });

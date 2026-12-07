@@ -19,7 +19,7 @@ export function createApp({ store } = {}) {
   app.use(columnsRouter(store));
   app.use(exportRouter(store));
   app.use(statsRouter(store));
-  app.use(express.static(publicDir));
+  app.use(express.static(publicDir, { extensions: ["html"] }));
   app.use(noRoute);
   app.use(errorHandler);
   return app;
